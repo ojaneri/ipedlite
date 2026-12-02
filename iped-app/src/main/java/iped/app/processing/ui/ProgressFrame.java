@@ -262,7 +262,7 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         // que isso afoga o leitor de tela; menos que isso deixa o perito sem
         // pulso). O throttle do A11y.announce descarta repeticoes.
         try {
-            int pct = newProgressValue * 100 / MAX_PROGRESS_BAR;
+            int pct = progressBar.getValue() * 100 / MAX_PROGRESS_BAR;
             if (pct != lastSpokenPct && pct % 10 == 0) {
                 lastSpokenPct = pct;
                 iped.app.ui.A11y.announce(this, msg);

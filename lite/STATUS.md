@@ -130,3 +130,15 @@ sepinf-inc/IPED) was cherry-picked onto `lite` (commits c86e2fd66 and 230a17166)
 - The signature extractor verifies integrity only (no chain, no revocation, no timestamp authority): reports must say so.
 - Open from before: the Oct 31 isolation matrix (`D:\iped-bench\matrix.log`) and the SQLite prototype were never summarized in
   `RESULTS.md`; the ufedlib_py/ForensicsAI notes are in `ALTERNATIVES.md`.
+
+## 2026-12-02: PR #1 of ojaneri/ipedlite (accessibility) merged into lite
+
+PR #1 (author ohackercego, "Acessibilidade completa para leitores de tela", merged on GitHub 2026-12-01 into
+`ipedlite/main`, commit 24b3e90c7) was fetched and merged into the local `lite` (no conflicts: it touches the web panel
+`core-go/internal/web/static/index.html`, `iped-app/.../ui/A11y.java` and a few Swing screens, plus `ACESSIBILIDADE.md`).
+PR #2 of the same repo is still open and was not merged.
+
+The merged Swing code did not compile (the author validated only the Go Hub): `App.java` called a nonexistent
+`AccessibleContext.setAccessibleRole(...)` and `ProgressFrame.update()` used `newProgressValue` outside its scope.
+Both fixed locally (call removed; `progressBar.getValue()`), `mvn -o -pl iped-app compile` passes. The same bug is still on
+GitHub `ipedlite/main`, since nothing was pushed. The web panel has no screen for `iped_signatures_list` yet.

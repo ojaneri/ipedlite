@@ -621,8 +621,6 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         // selecionado ("item 7 de 1200 na galeria") via A11y.falarTabela.
         A11y.name(gallery, Messages.getString("App.Gallery")); //$NON-NLS-1$
         A11y.desc(gallery, Messages.getString("App.GalleryDesc")); //$NON-NLS-1$
-        gallery.getAccessibleContext().setAccessibleRole(
-                javax.accessibility.AccessibleRole.TABLE); //$NON-NLS-1$
         A11y.falarTabela(gallery, Messages.getString("App.Gallery"), //$NON-NLS-1$
                 row -> {
                     // resumo falado do item da galeria: "item N na linha R, coluna C"
