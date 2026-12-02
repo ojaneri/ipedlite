@@ -58,6 +58,45 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
 
     public static boolean syncingSelectedItems = false;
     private static volatile int lastTableDoc = -1;
+
+    /**
+     * A11Y: monta e fala o resumo da linha selecionada para o leitor de tela
+     * ("linha 3 de 500: relatorio.pdf; 2 MB; PDF document"). Usa as colunas
+     * visiveis atuais — o perito escolhe o que importa e o que ele escolheu
+     * e' o que ele ouve. Falha silenciosa: acessibilidade nunca quebra
+     * selecao.
+     */
+    private void announceRowForA11y() {
+        javax.swing.JTable table = App.get().resultsTable;
+        if (table == null) {
+            return;
+        }
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(Messages.getString("App.RowOf")).append(row + 1)
+          .append(Messages.getString("App.Of")).append(table.getRowCount());
+        try {
+            int cols = Math.min(table.getColumnCount(), 6);
+            for (int c = 0; c < cols; c++) {
+                Object v = table.getValueAt(row, c);
+                if (v != null) {
+                    String s = v.toString().trim();
+                    if (!s.isEmpty() && s.length() <= 120) {
+                        sb.append("; ").append(s);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // resumo parcial e' aceitavel; a linha e' o essencial
+        }
+        java.awt.Window w = javax.swing.SwingUtilities.getWindowAncestor(table);
+        if (w != null) {
+            A11y.announce(w, sb.toString());
+        }
+    }
     private static Logger logger = LoggerFactory.getLogger(ResultTableListener.class);
 
     private long lastKeyTime = -1;
@@ -75,6 +114,15 @@ public class ResultTableListener implements ListSelectionListener, MouseListener
 
         if (evt.getValueIsAdjusting()) {
             return;
+        }
+
+        // A11Y: resumo falado da linha selecionada para o leitor de tela.
+        // Throttled dentro do A11y (250ms) — os eventos de selecao chegam em
+        // tempestade durante arraste/shift-click e afogariam a fala.
+        try {
+            announceRowForA11y();
+        } catch (Exception e) {
+            // acessibilidade nunca pode quebrar a selecao
         }
 
         BookmarksManager.updateCounters();

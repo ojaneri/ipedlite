@@ -531,13 +531,22 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         queryComboBox.setEditable(true);
         queryComboBox.setSelectedItem(SEARCH_TOOL_TIP);
         queryComboBox.setMaximumRowCount(30);
+        // A11Y: campo de busca principal precisa de nome falavel (o
+        // tooltip NAO e' lido por todos os leitores; o accessible name e')
+        A11y.name(queryComboBox, Messages.getString("App.SearchLabel")); //$NON-NLS-1$
+        A11y.desc(queryComboBox, SEARCH_TOOL_TIP);
 
         searchButton = new JButton(Messages.getString("App.Search")); //$NON-NLS-1$
         optionsButton = new JButton(Messages.getString("App.Options")); //$NON-NLS-1$
         updateCaseData = new JButton(Messages.getString("App.Update")); //$NON-NLS-1$
         helpButton = new JButton(Messages.getString("App.Help")); //$NON-NLS-1$
         exportToZip = new JButton(Messages.getString("App.ExportZip")); //$NON-NLS-1$
+        // A11Y: o checkbox da toolbar mostrava so' "0 / 0" — o leitor de tela
+        // falava "zero" sem contexto. Nome fixo + contagem vai no valor (o
+        // BookmarksController.updateUI() atualiza o texto a cada evento).
         checkBox = new JCheckBox("0"); //$NON-NLS-1$
+        A11y.name(checkBox, Messages.getString("App.Checked")); //$NON-NLS-1$
+        A11y.desc(checkBox, Messages.getString("App.CheckedDesc")); //$NON-NLS-1$
 
         filterComboBox = new JComboBox<String>();
         filterComboBox.setMaximumSize(new Dimension(100, 50));
@@ -586,6 +595,12 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
         resultsModel = new ResultTableModel();
         resultsTable = new JTable(resultsModel);
+        // A11Y: a tabela de resultados e' o coração do app para o perito cego.
+        // Nome + resumo falado da linha selecionada ("linha 3 de 500: nome,
+        // tamanho, bookmark"). Ver A11y — sem Java Access Bridge (jabswitch
+        // -enable) nenhum leitor de tela enxerga nada daqui.
+        A11y.name(resultsTable, Messages.getString("App.ResultsTable")); //$NON-NLS-1$
+        A11y.desc(resultsTable, Messages.getString("App.ResultsTableDesc")); //$NON-NLS-1$
         resultTableListener = new ResultTableListener();
         resultsScroll = new JScrollPane(resultsTable);
         resultsTable.setFillsViewportHeight(true);
@@ -601,6 +616,21 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
         gallery = new GalleryTable(galleryModel);
         galleryScroll = new JScrollPane(gallery);
+        // A11Y: a galeria de miniaturas era INVISIVEL para leitores de tela
+        // (tabela sem header, sem nome). Nomeia e fala a posicao do item
+        // selecionado ("item 7 de 1200 na galeria") via A11y.falarTabela.
+        A11y.name(gallery, Messages.getString("App.Gallery")); //$NON-NLS-1$
+        A11y.desc(gallery, Messages.getString("App.GalleryDesc")); //$NON-NLS-1$
+        gallery.getAccessibleContext().setAccessibleRole(
+                javax.accessibility.AccessibleRole.TABLE); //$NON-NLS-1$
+        A11y.falarTabela(gallery, Messages.getString("App.Gallery"), //$NON-NLS-1$
+                row -> {
+                    // resumo falado do item da galeria: "item N na linha R, coluna C"
+                    int cols = getGalleryColCount();
+                    return new String[] { "item na linha " + (row / cols + 1)
+                            + ", coluna " + (row % cols + 1) };
+                },
+                () -> gallery.getRowCount() * getGalleryColCount());
         gallery.setFillsViewportHeight(true);
         gallery.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         gallery.setShowGrid(false);
@@ -1284,6 +1314,11 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         DefaultSingleCDockable dockable = new DefaultSingleCDockable(id, title);
         dockable.setLayout(new BorderLayout());
         dockable.add(component, BorderLayout.CENTER);
+        // A11Y: o titulo do dock (Texto, Tabela, Galeria, Metadados…) precisa
+        // chegar ao leitor de tela — o componente interno herda o contexto do
+        // dock; nomear o componente garante o anuncio ao focar cada aba.
+        iped.app.ui.A11y.name(component, title);
+        iped.app.ui.A11y.desc(component, title);
         return dockable;
     }
 

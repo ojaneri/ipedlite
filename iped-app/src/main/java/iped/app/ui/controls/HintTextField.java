@@ -12,6 +12,9 @@ public class HintTextField extends JTextField {
     public HintTextField(String hint) {
         super();
         this.hint = hint;
+        // A11Y: o hint (placeholder) e' o unico rotulo deste campo — sem o
+        // accessible name o leitor de tela fala "campo de texto" sem contexto.
+        getAccessibleContext().setAccessibleName(hint);
         addFocusListener(new FocusListener() {
             public void focusLost(FocusEvent e) {
                 String text = HintTextField.super.getText().trim();

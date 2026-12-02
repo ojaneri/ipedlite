@@ -98,6 +98,13 @@ public class BookmarksController implements IBookmarksController {
             public void run() {
                 App.get().checkBox.setText(LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + " / " //$NON-NLS-1$
                         + LocalizedFormat.format(App.get().appCase.getTotalItems()));
+                // A11Y: o accessible name acompanha o valor — o leitor de tela
+                // fala "Itens Marcados: 3 de 500, selecionado" em vez de "3 / 500"
+                iped.app.ui.A11y.desc(App.get().checkBox,
+                        Messages.getString("App.Checked") + ": "
+                        + App.get().appCase.getMultiBookmarks().getTotalChecked()
+                        + Messages.getString("App.Of")
+                        + App.get().appCase.getTotalItems());
                 App.get().checkBox.setSelected(App.get().appCase.getMultiBookmarks().getTotalChecked() > 0);
                 App.get().bookmarksListener.updateModelAndSelection();
                 App.get().repaintAllTableViews();

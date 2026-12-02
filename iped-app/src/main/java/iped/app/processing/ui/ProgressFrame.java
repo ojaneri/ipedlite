@@ -95,6 +95,8 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
     private boolean paused = false;
     private String decodingDir = null;
     private long physicalMemory;
+    // A11Y: ultimo percentual falado (anuncia a cada 10%)
+    private int lastSpokenPct = -1;
     private static final Map<String, Long> timesPerParser = new TreeMap<String, Long>();
 
     private static class RestrictedSizeLabel extends JLabel {
@@ -144,6 +146,13 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
         progressBar.setStringPainted(true);
         progressBar.setString(Messages.getString("ProgressFrame.Starting")); //$NON-NLS-1$
         progressBar.setMaximum(MAX_PROGRESS_BAR);
+
+        // A11Y: o progresso do processamento e' o pulso do app para quem nao
+        // ve. O JProgressBar ja' expõe o VALUE via AccessibleContext quando o
+        // Java Access Bridge esta' ligado — aqui nomeamos o componente e
+        // ativamos o anuncio por mudanca de valor.
+        iped.app.ui.A11y.name(progressBar, Messages.getString("ProgressFrame.A11yName")); //$NON-NLS-1$
+        iped.app.ui.A11y.desc(progressBar, Messages.getString("ProgressFrame.A11yDesc")); //$NON-NLS-1$
 
         pause = new JButton(Messages.getString("ProgressFrame.Pause")); //$NON-NLS-1$
         pause.addActionListener(this);
@@ -249,6 +258,18 @@ public class ProgressFrame extends JFrame implements PropertyChangeListener, Act
             msg += " - " + decodingDir;
         }
         progressBar.setString(msg);
+        // A11Y: fala o estado do processamento a cada 10% de progresso (mais
+        // que isso afoga o leitor de tela; menos que isso deixa o perito sem
+        // pulso). O throttle do A11y.announce descarta repeticoes.
+        try {
+            int pct = newProgressValue * 100 / MAX_PROGRESS_BAR;
+            if (pct != lastSpokenPct && pct % 10 == 0) {
+                lastSpokenPct = pct;
+                iped.app.ui.A11y.announce(this, msg);
+            }
+        } catch (Exception e) {
+            // nunca quebrar o progresso por causa da fala
+        }
         updateTaskBar(totalVolume, processedVolume, discoverEnded);
         prevVolume = processedVolume;
     }

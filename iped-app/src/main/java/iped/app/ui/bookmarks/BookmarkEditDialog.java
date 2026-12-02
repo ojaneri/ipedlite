@@ -66,9 +66,14 @@ public class BookmarkEditDialog extends JDialog {
         JPanel p1 = new JPanel(new BorderLayout(2, 2));
         add(p1, BorderLayout.NORTH);
 
-        p1.add(new JLabel(Messages.getString("BookmarksManager.Edit.Name") + ":"), BorderLayout.NORTH);
+        JLabel lblName = new JLabel(Messages.getString("BookmarksManager.Edit.Name") + ":"); //$NON-NLS-1$
+        p1.add(lblName, BorderLayout.NORTH);
 
         JTextFieldLimited txtName = new JTextFieldLimited();
+        // A11Y: liga o rotulo ao campo — o leitor de tela fala
+        // "Nome: campo de texto" ao focar, em vez de "campo de texto"
+        lblName.setLabelFor(txtName);
+        iped.app.ui.A11y.name(txtName, Messages.getString("BookmarksManager.Edit.Name")); //$NON-NLS-1$
         txtName.setLimit(BookmarksManager.maxBookmarkNameLength);
         txtName.setText(currentName);
         txtName.addFocusListener(new FocusAdapter() {
@@ -128,6 +133,10 @@ public class BookmarkEditDialog extends JDialog {
             }
             BookmarkIcon icon = BookmarkIcon.getIcon(color, checked);
             JButton but = new JButton(icon);
+            // A11Y: botao de cor era SO' ICONE — o leitor de tela falava
+            // "botao" sem dizer a cor. O nome e' o hex da cor, falavel.
+            iped.app.ui.A11y.name(but, "cor " + String.format("#%06X",
+                    color.getRGB() & 0xFFFFFF));
             if (checked) {
                 selButton = but;
             }
