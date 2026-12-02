@@ -17,6 +17,7 @@ type ResultadoImportacao struct {
 	Marcacoes     int    `json:"marcacoes"`
 	Apagados      int    `json:"apagados"`
 	Recuperados   int    `json:"recuperados"`
+	Assinaturas   *ResultadoAssinaturas `json:"assinaturas,omitempty"`
 }
 
 // ImportarCasoIPED lê o FileList.csv de uma pasta de caso processada pelo IPED e o indexa no SQLite do caso.
@@ -42,7 +43,8 @@ func (c *Caso) ImportarCasoIPED(dirIPED string, evidenciaID int64) (*ResultadoIm
 
 	colIdx := make(map[string]int)
 	for i, col := range cabecalho {
-		colIdx[strings.TrimSpace(col)] = i
+		// o FileList.csv do IPED começa com BOM UTF-8
+		colIdx[strings.TrimSpace(strings.TrimPrefix(col, "\ufeff"))] = i
 	}
 
 	tx, err := c.DB.Begin()
@@ -183,7 +185,19 @@ func (c *Caso) ImportarCasoIPED(dirIPED string, evidenciaID int64) (*ResultadoIm
 	}
 
 	res.Categorias = len(categoriasVistas)
+
+	// relatório de assinaturas digitais do IPED Lite, quando existir
+	if caminhoAss := filepath.Join(dirIPED, NomeCSVAssinaturas); fileExists(caminhoAss) {
+		if ra, errAss := c.ImportarAssinaturas(caminhoAss, evidenciaID); errAss == nil {
+			res.Assinaturas = ra
+		}
+	}
 	c.Custodia.Registrar("caso_iped_importado", fmt.Sprintf("Dir: %s | Itens: %d | Categorias: %d | Bookmarks: %d", dirIPED, res.TotalItens, res.Categorias, res.Marcacoes))
 
 	return res, nil
+}
+
+func fileExists(caminho string) bool {
+	info, err := os.Stat(caminho)
+	return err == nil && !info.IsDir()
 }

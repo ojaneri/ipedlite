@@ -20,7 +20,7 @@ When operating in forensic mode, your role is that of a **Digital Forensics Spec
 
 ## 🔌 Connecting to the Forensic Hub via MCP
 
-The Go Hub orchestrator (`core-go/cmd/iped-hub`) exposes **19 native MCP tools** over standard I/O (`stdio` JSON-RPC 2.0).
+The Go Hub orchestrator (`core-go/cmd/iped-hub`) exposes **20 native MCP tools** over standard I/O (`stdio` JSON-RPC 2.0).
 
 ### CLI Command to Register
 ```bash
@@ -59,6 +59,7 @@ claude mcp add ipedlite -- /path/to/ipedlite/core-go/iped-hub.exe mcp
 | `iped_timeline_search`| `query`, `limit`, `offset` | Perform fast full-text queries across the consolidated multi-source timeline. |
 | `iped_bookmarks_add` | `evidence_id`, `item_id`, `bookmark`, `note` | Tag evidence items and record per-item observations into the custody chain. |
 | `iped_bookmarks_list`| *(None)* | List all bookmarks created during the investigation. |
+| `iped_signatures_list` | `status` (`valid`/`invalid`/`unknown`), `signer`, `document` (CPF/CNPJ), `cert_sha256`, `level`, `limit`, `offset` | List digital signatures of PDF documents (contracts) extracted by IPED Lite: cryptographic status, signer, CPF/CNPJ, signing date, certificate, and whether content was added after signing. Import the IPED case first. |
 | `iped_web_serve` | `port` (default 8080) | Launch the embedded local Web UI for human visual inspection. |
 | `iped_import_iped_case`| `iped_case_dir`, `evidence_id` | Ingest an existing official IPED case (`FileList.csv`) into SQLite for defense audit. |
 | `iped_deep_process` | `evidence`, `output`, `profile` | Spawn headless Java IPED Lite background examination (≤ 3 GB heap). |
@@ -107,6 +108,30 @@ claude mcp add ipedlite -- /path/to/ipedlite/core-go/iped-hub.exe mcp
    Call `iped_deep_process(evidence="/path/to/evidence", output="/path/to/output", profile="lite")`.
 2. Monitor execution with `iped_deep_status`.
 3. Once completed, call `iped_import_iped_case` to absorb the results into the unified SQLite timeline.
+```
+
+### Workflow 5: Digital Contracts and Signatures (PDF)
+```text
+1. Process the documents with the IPED Lite profile that writes the signature report:
+   - `iped_deep_process(evidence=..., output=..., profile="lite")` gives one result per signed PDF (summary).
+   - `profile="lite-contracts"` also expands PDFs, so each signature becomes its own row (signer, status, date, field).
+     It also extracts the images embedded in PDFs, so it is slower and creates more items.
+2. Call `iped_import_iped_case(iped_case_dir=...)`: it reads `FileList.csv` and `Signatures.csv`
+   and reports counts of valid, invalid, uncertain and "content after signature" documents.
+3. Call `iped_signatures_list(status="invalid")` first, then `status="unknown"`, then `level="documento"`.
+   Use `document="<CPF or CNPJ>"` to find everything a person signed, and `cert_sha256` for everything
+   signed with the same certificate.
+4. Invalid and uncertain signatures also appear in `iped_alerts_list` (`alta` and `media`) and their signer
+   data in `iped_entities_query` (`assinante`, `cpf`, `cnpj`, `organizacao`, `email`, `certificado_sha256`).
+5. Tag findings with `iped_bookmarks_add` and seal with `iped_custody_verify`.
+
+Limits you must state in any report: IPED checks only the integrity of the document and of the signature
+(`/ByteRange` coverage and the CMS signature). It does NOT validate the certificate chain, revocation (OCSP/CRL)
+or the timestamp authority, and "valid" is not a legal qualification (ICP-Brasil, Lei 14.063/2020). Treat
+`unknown` as "could not be verified", never as "clean". "Content after signature" (an incremental update) can
+be a legitimate later signature or a real alteration: it is a lead, not a conclusion. With several signatures
+in one PDF the summary fields are sets (for example `valid | invalid`): use the `lite-contracts` profile to see
+which signature is which. Signatures.csv is not written when processing is resumed with `--continue`/`--restart`.
 ```
 
 ---

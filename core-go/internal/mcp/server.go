@@ -394,6 +394,22 @@ func (s *Server) definicaoFerramentas() []ToolInfo {
 			},
 		},
 		{
+			Name:        "iped_signatures_list",
+			Description: "Lista assinaturas digitais de documentos (PDF) extraídas pelo IPED Lite: status criptográfico (valid/invalid/unknown), assinante, CPF/CNPJ, data, certificado e se há conteúdo após a assinatura. Verifica só a integridade do documento e da assinatura, sem cadeia de certificação nem revogação: nunca conclua validade jurídica a partir daqui. Importe antes o caso IPED com iped_import_iped_case ou rode iped_deep_process/iped_triage_run.",
+			InputSchema: ToolInputSchema{
+				Type: "object",
+				Properties: map[string]interface{}{
+					"status":      map[string]string{"type": "string", "description": "Filtro de status: 'valid', 'invalid' ou 'unknown' (vazio = todos)"},
+					"signer":      map[string]string{"type": "string", "description": "Trecho do nome do assinante"},
+					"document":    map[string]string{"type": "string", "description": "CPF ou CNPJ do assinante, com ou sem pontuação"},
+					"cert_sha256": map[string]string{"type": "string", "description": "SHA-256 do certificado do assinante (acha tudo que foi assinado com o mesmo certificado)"},
+					"level":       map[string]string{"type": "string", "description": "'documento' (um resultado por PDF) ou 'assinatura' (uma por assinatura); vazio = ambos"},
+					"limit":       map[string]string{"type": "integer", "description": "Máximo de linhas (padrão 50, máximo 500)"},
+					"offset":      map[string]string{"type": "integer", "description": "Deslocamento para paginar"},
+				},
+			},
+		},
+		{
 			Name:        "iped_web_serve",
 			Description: "Inicia ou retorna a URL do servidor web local para inspeção visual do caso pelo perito",
 			InputSchema: ToolInputSchema{
@@ -778,6 +794,33 @@ func (s *Server) executarFerramenta(nome string, args map[string]interface{}) To
 		return respostaSucesso(map[string]interface{}{
 			"total":    len(entidades),
 			"entities": entidades,
+		})
+
+	case "iped_signatures_list":
+		if s.casoAtivo == nil {
+			return respostaErro("Nenhum caso aberto.")
+		}
+		filtro := caso.FiltroAssinaturas{}
+		filtro.Status, _ = args["status"].(string)
+		filtro.Assinante, _ = args["signer"].(string)
+		filtro.Documento, _ = args["document"].(string)
+		filtro.CertSHA256, _ = args["cert_sha256"].(string)
+		filtro.Nivel, _ = args["level"].(string)
+		if l, ok := args["limit"].(float64); ok && l > 0 {
+			filtro.Limite = int(l)
+		}
+		if o, ok := args["offset"].(float64); ok && o > 0 {
+			filtro.Deslocamento = int(o)
+		}
+		lista, total, err := s.casoAtivo.ListarAssinaturas(filtro)
+		if err != nil {
+			return respostaErro("Erro listando assinaturas: " + err.Error())
+		}
+		return respostaSucesso(map[string]interface{}{
+			"total":      total,
+			"returned":   len(lista),
+			"signatures": lista,
+			"note":       "Verificação apenas de integridade do documento e da assinatura; cadeia de certificação, revogação e carimbo do tempo não são validados.",
 		})
 
 	case "iped_web_serve":

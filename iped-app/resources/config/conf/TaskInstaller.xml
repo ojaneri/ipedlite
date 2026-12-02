@@ -60,5 +60,6 @@
     <task class="iped.engine.graph.GraphTask"></task>
     
     <task class="iped.engine.task.ExportCSVTask"></task>
+    <task class="iped.engine.task.SignatureReportTask"></task>
     <task class="iped.engine.task.HTMLReportTask"></task>
 </tasks>

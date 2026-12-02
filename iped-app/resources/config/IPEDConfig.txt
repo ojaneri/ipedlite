@@ -171,3 +171,7 @@ enableHTMLReport = true
 # It performs classification of image and video files.
 # Advanced settings can be modified in file "conf/RemoteImageClassifierConfig.txt"
 enableRemoteImageClassifier = false
+
+# Writes Signatures.csv, next to FileList.csv, listing signed documents (PDF digital signatures): status, signer, CPF/CNPJ,
+# dates and certificate. Used by the IPED Lite Hub. Does not support --continue/--restart.
+enableSignatureReport = false

@@ -24,3 +24,5 @@ enableQRCode = false
 enableRemoteImageClassifier = false
 enableIndexToElasticSearch = false
 enableMinIO = false
+# digital signature report for the Hub (Signatures.csv)
+enableSignatureReport = true

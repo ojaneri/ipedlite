@@ -110,6 +110,16 @@ func (e *Executor) ProcessarSaida(c *caso.Caso, evidenciaID int64, m *Manifesto,
 		}
 	}
 
+	// relatório de assinaturas digitais gerado ao lado do arquivo principal (IPED Lite)
+	if formato == "csv" && len(matches) > 0 {
+		caminhoAss := filepath.Join(filepath.Dir(matches[0]), caso.NomeCSVAssinaturas)
+		if _, errStat := os.Stat(caminhoAss); errStat == nil {
+			if _, errAss := c.ImportarAssinaturas(caminhoAss, evidenciaID); errAss != nil {
+				return totalRegistros, fmt.Errorf("erro importando assinaturas: %w", errAss)
+			}
+		}
+	}
+
 	return totalRegistros, nil
 }
 

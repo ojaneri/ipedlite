@@ -1,0 +1,31 @@
+########################################################################
+# Lite-contracts profile: the lite profile plus expansion of PDF documents, so each digital signature
+# becomes a .p7s subitem with its own signer, status and date (needed to know WHICH signature of a contract is invalid).
+# Extracting the PDFs also extracts the images embedded in them: more items and time than lite.
+# Lite profile: low memory processing (target: 8GB RAM machines)
+# Based on the default profile, with heavy optional features disabled.
+# Hashing, file parsing, container expansion and indexing are kept.
+########################################################################
+enableGraphGeneration = false
+enableLanguageDetect = false
+enableVideoThumbs = false
+enableHTMLReport = false
+enableOCR = false
+enableAudioTranscription = false
+enableNamedEntityRecogniton = false
+enableImageSimilarity = false
+enableFaceRecognition = false
+enableAgeEstimation = false
+enableDocThumbs = false
+enableCarving = false
+enableLedCarving = false
+enableKnownMetCarving = false
+enableLedDie = false
+enableYahooNSFWDetection = false
+enableCSAMDetector = false
+enableQRCode = false
+enableRemoteImageClassifier = false
+enableIndexToElasticSearch = false
+enableMinIO = false
+# digital signature report for the Hub (Signatures.csv)
+enableSignatureReport = true

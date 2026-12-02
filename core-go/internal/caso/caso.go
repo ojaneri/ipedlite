@@ -168,6 +168,10 @@ func Novo(dir, nome, perito string) (*Caso, error) {
 		db.Close()
 		return nil, fmt.Errorf("falha ao aplicar esquema: %w", err)
 	}
+	if err := garantirEsquemaAssinaturas(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("falha ao aplicar esquema de assinaturas: %w", err)
+	}
 
 	agora := time.Now().UTC().Format(time.RFC3339)
 	info := Info{
@@ -222,6 +226,12 @@ func Abrir(dir string) (*Caso, error) {
 	db, err := sql.Open("sqlite", caminhoDB)
 	if err != nil {
 		return nil, fmt.Errorf("falha ao abrir sqlite: %w", err)
+	}
+
+	// casos antigos não têm a tabela de assinaturas
+	if err := garantirEsquemaAssinaturas(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("falha ao atualizar esquema: %w", err)
 	}
 
 	// Carrega info
