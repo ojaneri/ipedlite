@@ -129,6 +129,17 @@ public class AppMain {
             }
             if (args[i].equals("--nologfile")) { //$NON-NLS-1$
                 nolog = true;
+            } else if (args[i].equals("-H") || args[i].equals("-d")) { //$NON-NLS-1$ //$NON-NLS-2$
+                // A11Y: abrir a UI diretamente com um caso processado
+                // (comportamento que o release oficial expõe via .bat; aqui
+                // o flag não existia e lançava IllegalArgumentException)
+                casesPathFile = new File(args[i + 1]).getAbsoluteFile();
+                skipNext = true;
+
+                if (!casesPathFile.exists()) {
+                    System.out.println("Case path not found: " + args[i + 1]); //$NON-NLS-1$
+                    System.exit(1);
+                }
             } else if (args[i].equals("-multicases")) { //$NON-NLS-1$
                 isMultiCase = true;
                 casesPathFile = new File(args[i + 1]).getAbsoluteFile();

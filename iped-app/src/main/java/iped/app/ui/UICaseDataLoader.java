@@ -220,5 +220,22 @@ public class UICaseDataLoader extends SwingWorker<Void, Integer> {
         } finally {
             App.get().dialogBar.setVisible(false);
         }
+        // A11Y (NVDA): o carregamento rouba o foco e o devolve para o painel
+        // do docking (StackDockStation$Background, sem AccessibleName — medido
+        // com KeyboardFocusManager: foco termina nesse panel, o leitor de
+        // tela cala e o TAB fica preso). Devolver o foco ao PRIMEIRO controle
+        // real DEPOIS do carregamento, na EDT.
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (App.get().queryComboBox != null && App.get().queryComboBox.isShowing()) {
+                        App.get().queryComboBox.requestFocusInWindow();
+                    }
+                } catch (Exception ex) {
+                    // nunca quebrar a UI pelo foco
+                }
+            }
+        });
     }
 }

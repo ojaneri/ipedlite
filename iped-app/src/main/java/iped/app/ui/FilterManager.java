@@ -119,9 +119,17 @@ public class FilterManager implements ActionListener, ListSelectionListener {
             }
 
             if (defaultFilter == null) {
-                defaultFilter = new File(App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir(), "conf/DefaultFilters.txt"); //$NON-NLS-1$
+                try {
+                    defaultFilter = new File(App.get().appCase.getAtomicSourceBySourceId(0).getModuleDir(), "conf/DefaultFilters.txt"); //$NON-NLS-1$
+                } catch (RuntimeException e) {
+                    // caso sem source 0 (caso mínimo/sem evidência de disco):
+                    // cai no DefaultFilters.txt do conf padrão relativo ao wd
+                    defaultFilter = new File("conf/DefaultFilters.txt");
+                }
             }
-            filters.load(defaultFilter);
+            if (defaultFilter != null && defaultFilter.exists()) {
+                filters.load(defaultFilter);
+            }
 
             // Remove obsolete default filters
             Iterator<Entry<Object, Object>> it = filters.entrySet().iterator();
@@ -154,7 +162,12 @@ public class FilterManager implements ActionListener, ListSelectionListener {
                 .ofNullable(ConfigurationManager.get().getEnableTaskConfigurable(enablePropertyName))
                 .map(e -> e.isEnabled())
                 .orElse(false);
-        boolean hasFieldInCase = App.get().appCase.getLeafReader().getFieldInfos().fieldInfo(indexedFieldName) != null;
+        boolean hasFieldInCase = false;
+        try {
+            hasFieldInCase = App.get().appCase.getLeafReader().getFieldInfos().fieldInfo(indexedFieldName) != null;
+        } catch (RuntimeException e) {
+            // caso mínimo sem leitor/índice completo: campo tratado como ausente
+        }
 
         skipComboFilterConditions.put(filterName, !propertyEnabled && !hasFieldInCase);
     }

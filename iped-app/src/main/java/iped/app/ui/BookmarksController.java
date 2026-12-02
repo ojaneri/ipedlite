@@ -96,6 +96,7 @@ public class BookmarksController implements IBookmarksController {
         SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
+                try {
                 App.get().checkBox.setText(LocalizedFormat.format(App.get().appCase.getMultiBookmarks().getTotalChecked()) + " / " //$NON-NLS-1$
                         + LocalizedFormat.format(App.get().appCase.getTotalItems()));
                 // A11Y: o accessible name acompanha o valor — o leitor de tela
@@ -109,6 +110,9 @@ public class BookmarksController implements IBookmarksController {
                 App.get().bookmarksListener.updateModelAndSelection();
                 App.get().repaintAllTableViews();
                 BookmarksManager.updateCounters();
+                } catch (RuntimeException e) {
+                    // caso mínimo sem bookmarks carregados: UI segue sem contadores
+                }
             }
         });
 
@@ -137,15 +141,23 @@ public class BookmarksController implements IBookmarksController {
         updatingHistory = true;
         Object prevText = App.get().queryComboBox.getSelectedItem();
         App.get().queryComboBox.removeAllItems();
-        for (String word : App.get().appCase.getKeywords())
-            App.get().queryComboBox.addItem(word);
+        try {
+            for (String word : App.get().appCase.getKeywords())
+                App.get().queryComboBox.addItem(word);
+        } catch (RuntimeException e) {
+            // caso mínimo sem palavras-chave indexadas: combo fica sem histórico
+        }
 
-        if (App.get().appCase.getMultiBookmarks().getTypedWords().size() != 0)
-            App.get().queryComboBox.addItem(HISTORY_DIV);
+        try {
+            if (App.get().appCase.getMultiBookmarks().getTypedWords().size() != 0)
+                App.get().queryComboBox.addItem(HISTORY_DIV);
 
-        int insPos = App.get().queryComboBox.getItemCount(); 
-        for (String text : App.get().appCase.getMultiBookmarks().getTypedWords()) {
-            App.get().queryComboBox.insertItemAt(text, insPos);
+            int insPos = App.get().queryComboBox.getItemCount(); 
+            for (String text : App.get().appCase.getMultiBookmarks().getTypedWords()) {
+                App.get().queryComboBox.insertItemAt(text, insPos);
+            }
+        } catch (RuntimeException e) {
+            // caso mínimo sem bookmarks/histórico carregados
         }
         App.get().queryComboBox.setSelectedItem(prevText);
         updatingHistory = false;

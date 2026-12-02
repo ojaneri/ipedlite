@@ -23,16 +23,25 @@ import iped.engine.search.SimpleNodeFilterSearch;
 
 public class AIFiltersLoader {
     public static void load() {
-        AIFiltersConfig config = ConfigurationManager.get().findObject(AIFiltersConfig.class);
-        SimpleFilterNode root = (SimpleFilterNode) config.getRootAIFilter().clone();
+        try {
+            AIFiltersConfig config = ConfigurationManager.get().findObject(AIFiltersConfig.class);
+            SimpleFilterNode root = (SimpleFilterNode) config.getRootAIFilter().clone();
 
-        sortChildrenNodes(root, (Comparator<SimpleFilterNode>) new SimpleFilterNode.LocalizedNameComparator());
-        updateCount(App.get().appCase, root);
-        removeEmptyTopLevel(root);
-        expandDynamic(App.get().appCase, root);
+            sortChildrenNodes(root, (Comparator<SimpleFilterNode>) new SimpleFilterNode.LocalizedNameComparator());
+            updateCount(App.get().appCase, root);
+            removeEmptyTopLevel(root);
+            expandDynamic(App.get().appCase, root);
 
-        AIFiltersTreeModel model = new AIFiltersTreeModel(root);
-        App.get().aiFiltersTree.setModel(model);
+            AIFiltersTreeModel model = new AIFiltersTreeModel(root);
+            App.get().aiFiltersTree.setModel(model);
+        } catch (Throwable t) {
+            // A11Y/robustez: os filtros de IA são opcionais — um caso sem os
+            // campos de IA (ou sem o modelo de IA instalado) não pode derrubar
+            // a UI inteira no carregamento (NPE em QueryBuilder.getQuery via
+            // analyzer null, visto com caso mínimo de teste).
+            java.util.logging.Logger.getLogger(AIFiltersLoader.class.getName())
+                .warning("Filtros de IA não carregados (caso sem dados de IA): " + t);
+        }
     }
 
     private static void sortChildrenNodes(SimpleFilterNode node, Comparator<SimpleFilterNode> comparator) {

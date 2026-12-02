@@ -32,7 +32,22 @@ public class CategoryTreeModel implements TreeModel {
     }
 
     private CategoryTreeModel() {
+        if (App.get() == null || App.get().appCase == null) {
+            java.util.logging.Logger.getLogger(CategoryTreeModel.class.getName())
+                .warning("appCase nulo na criação da árvore de categorias — criando raiz vazia");
+            this.root = new Category(rootName, null);
+            return;
+        }
         this.root = App.get().appCase.getCategoryTree();
+        // A11Y/diagnóstico: se a árvore vier nula (caso aberto sem categorias
+        // ou ordem de carregamento), cria uma raiz padrão em vez de NPE que
+        // mata a UI inteira — o resto da UI (tabela, busca) funciona sem a
+        // árvore de categorias.
+        if (this.root == null) {
+            java.util.logging.Logger.getLogger(CategoryTreeModel.class.getName())
+                .warning("getCategoryTree() retornou null — appCase sem árvore de categorias; criando raiz vazia");
+            this.root = new Category(rootName, null);
+        }
         this.root.setName(rootName);
     }
 

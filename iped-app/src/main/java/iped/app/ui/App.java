@@ -57,6 +57,7 @@ import javax.swing.Icon;
 import javax.swing.InputMap;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.ComboBoxEditor;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -528,9 +529,64 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         queryComboBox = new JComboBox<String>();
         queryComboBox.setMinimumSize(new Dimension());
         queryComboBox.setToolTipText(SEARCH_TOOL_TIP);
+        // A11Y (TAB PRESO): o editor padrão do Metal cria um JTextField que
+        // CONSOME a tecla TAB (traversal keys ativas) e o Metal troca o
+        // editor depois de qualquer configuração nossa (medido: foco ficava
+        // preso na caixa de busca). Editor PRÓPRIO: o campo é criado aqui,
+        // sem traversal keys — o TAB vai sempre para o ciclo da janela e a
+        // FocusTraversalPolicy explícita anda a UI inteira.
+        queryComboBox.setEditor(new ComboBoxEditor() {
+            private final javax.swing.JTextField campo = new javax.swing.JTextField();
+            {
+                campo.setFocusTraversalKeysEnabled(false);
+                campo.getAccessibleContext().setAccessibleName(
+                        Messages.getString("App.Search")); //$NON-NLS-1$
+                // Enter no campo dispara a busca (o editor padrão fazia isso
+                // via action do combo; manter o comportamento)
+                campo.addActionListener(evt -> queryComboBox.actionPerformed(
+                        new java.awt.event.ActionEvent(this, 0, "comboBoxChanged")));
+            }
+
+            @Override
+            public java.awt.Component getEditorComponent() {
+                return campo;
+            }
+
+            @Override
+            public void setItem(Object item) {
+                campo.setText(item == null ? "" : item.toString());
+            }
+
+            @Override
+            public Object getItem() {
+                return campo.getText();
+            }
+
+            @Override
+            public void selectAll() {
+                campo.selectAll();
+                campo.requestFocusInWindow();
+            }
+
+            @Override
+            public void addActionListener(java.awt.event.ActionListener l) {
+                campo.addActionListener(l);
+            }
+
+            @Override
+            public void removeActionListener(java.awt.event.ActionListener l) {
+                campo.removeActionListener(l);
+            }
+        });
         queryComboBox.setEditable(true);
         queryComboBox.setSelectedItem(SEARCH_TOOL_TIP);
         queryComboBox.setMaximumRowCount(30);
+        // A11Y: o editor interno (JTextField) do combo editável nasce SEM
+        // AccessibleName — o leitor de tela anuncia campo vazio genérico.
+        // O Metal cria/troca o editor quando o L&F instala o UI, então o
+        // nome é (re)aplicado SEMPRE que o editor mudar (à prova de ordem).
+        // (o editor é o nosso — nome e traversal keys já estão certos; não
+        // há mais listener "editor" porque o Metal não troca mais o editor)
         // A11Y: campo de busca principal precisa de nome falavel (o
         // tooltip NAO e' lido por todos os leitores; o accessible name e')
         A11y.name(queryComboBox, Messages.getString("App.SearchLabel")); //$NON-NLS-1$
@@ -730,6 +786,10 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         tree = new JTree(new Object[0]);
         tree.setRootVisible(true);
         tree.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        // A11Y: a árvore de evidências sem nome é invisível para o leitor de
+        // tela (o NVDA só anuncia "árvore" genérica ou nada)
+        tree.getAccessibleContext().setAccessibleName(
+                Messages.getString("App.EvidenceTree")); //$NON-NLS-1$
         treeListener = new TreeListener();
         tree.addTreeSelectionListener(treeListener);
         tree.addTreeExpansionListener(treeListener);
@@ -795,6 +855,13 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         });
 
         dockingControl.putProperty(StackDockStation.TAB_PLACEMENT, TabPlacement.TOP_OF_DOCKABLE);
+        // A11Y: o ContentArea do docking é um PANEL sem AccessibleName que
+        // atrapalha a travessia por TAB (o foco cai nele ao abrir e o leitor
+        // de tela não anuncia nada). Ele não precisa de foco: quem recebe é
+        // o conteúdo dos docks (tabela, árvore, galeria).
+        dockingControl.getContentArea().setFocusable(false);
+        dockingControl.getContentArea().getAccessibleContext().setAccessibleName(
+                Messages.getString("App.ContentArea")); //$NON-NLS-1$
         this.getContentPane().add(dockingControl.getContentArea(), BorderLayout.CENTER);
         defaultColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND);
         defaultFocusedColor = dockingControl.getController().getColors().get(ColorMap.COLOR_KEY_TAB_BACKGROUND_FOCUSED);
@@ -848,6 +915,17 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
         resultsTable.getSelectionModel().addListSelectionListener(resultTableListener);
         resultsTable.addMouseListener(resultTableListener);
         resultsTable.addKeyListener(resultTableListener);
+
+        // A11Y: o foco inicial caia num PANEL sem nome (o painel de visualizacao
+        // do docking) e o leitor de tela ficava MUDO — o usuario ficava preso
+        // num objeto que nao fala nada e nem se move. Nomear o content area e
+        // os containers raiz resolve o "panel vazio" (visto no dev info do
+        // NVDA: role=PANEL, name='', FOCUSED).
+        A11y.name(dockingControl.getContentArea(), Messages.getString("App.ViewersPanel")); //$NON-NLS-1$
+        A11y.desc(dockingControl.getContentArea(),
+                Messages.getString("App.ViewersPanelDesc")); //$NON-NLS-1$
+        A11y.name(topPanel, Messages.getString("App.SearchBarPanel")); //$NON-NLS-1$
+        A11y.name(status, Messages.getString("App.StatusBarPanel")); //$NON-NLS-1$
 
         duplicatesFilterer = new DuplicatesFilterer();
 
@@ -1590,6 +1668,101 @@ public class App extends JFrame implements WindowListener, IMultiSearchResultPro
 
     @Override
     public void windowOpened(WindowEvent e) {
+        // A11Y (NVDA): ao abrir, o Swing deixa o foco no ContentArea do
+        // docking-frames — um PANEL sem nome (medido no devInfo do NVDA:
+        // role PANEL, name vazio, FOCUSED). O leitor de tela anuncia nada e
+        // o TAB fica preso nesse contêiner. Colocar o foco no primeiro
+        // controle real da barra de busca resolve a navegação inicial.
+        java.awt.EventQueue.invokeLater(() -> {
+            try {
+                if (queryComboBox != null && queryComboBox.isDisplayable()) {
+                    // ORDEM DE TAB EXPLÍCITA (A11Y): a barra de busca e os
+                    // controles globais primeiro; o conteúdo dos docks é
+                    // alcançado com TAB a partir daqui, na ordem da UI.
+                    java.util.List<java.awt.Component> ordem = new java.util.ArrayList<>();
+                    ordem.add(queryComboBox);
+                    if (searchButton != null) ordem.add(searchButton);
+                    if (optionsButton != null) ordem.add(optionsButton);
+                    if (updateCaseData != null) ordem.add(updateCaseData);
+                    if (exportToZip != null) ordem.add(exportToZip);
+                    if (helpButton != null) ordem.add(helpButton);
+                    if (resultsTable != null) ordem.add(resultsTable);
+                    if (gallery != null) ordem.add(gallery);
+                    if (tree != null) ordem.add(tree);
+                    this.setFocusTraversalPolicy(new A11yTraversalPolicy(ordem));
+                    this.setFocusTraversalPolicyProvider(true);
+
+                    queryComboBox.requestFocusInWindow();
+                }
+            } catch (Exception ex) {
+                // nunca quebrar a UI por causa da fala/foco
+            }
+        });
+    }
+
+    // A11Y: ordem de TAB EXPLÍCITA — o editor do combo editável consome o
+    // TAB (JTextField consome por padrão e o Metal troca o editor debaixo do
+    // listener; medido: o foco ficava preso na caixa de busca). Uma policy
+    // explícita manda no ciclo da janela inteira, sem depender do editor.
+    private class A11yTraversalPolicy extends java.awt.FocusTraversalPolicy {
+        private final java.util.List<java.awt.Component> ordem;
+        A11yTraversalPolicy(java.util.List<java.awt.Component> ordem) {
+            this.ordem = ordem;
+        }
+
+        private java.awt.Component vizinho(java.awt.Component atual, int dir) {
+            java.util.List<java.awt.Component> visiveis = new java.util.ArrayList<>();
+            for (java.awt.Component c : ordem) {
+                if (c.isDisplayable() && c.isEnabled() && c.isVisible()) {
+                    visiveis.add(c);
+                }
+            }
+            if (visiveis.isEmpty()) {
+                return ordem.get(0);
+            }
+            int i = visiveis.indexOf(atual);
+            if (i < 0) {
+                return visiveis.get(0);
+            }
+            return visiveis.get(Math.floorMod(i + dir, visiveis.size()));
+        }
+
+        @Override
+        public java.awt.Component getComponentAfter(java.awt.Container root, java.awt.Component c) {
+            return vizinho(c, 1);
+        }
+
+        @Override
+        public java.awt.Component getComponentBefore(java.awt.Container root, java.awt.Component c) {
+            return vizinho(c, -1);
+        }
+
+        @Override
+        public java.awt.Component getFirstComponent(java.awt.Container root) {
+            java.util.List<java.awt.Component> visiveis = new java.util.ArrayList<>();
+            for (java.awt.Component c : ordem) {
+                if (c.isDisplayable() && c.isEnabled() && c.isVisible()) {
+                    visiveis.add(c);
+                }
+            }
+            return visiveis.isEmpty() ? ordem.get(0) : visiveis.get(0);
+        }
+
+        @Override
+        public java.awt.Component getLastComponent(java.awt.Container root) {
+            java.util.List<java.awt.Component> visiveis = new java.util.ArrayList<>();
+            for (java.awt.Component c : ordem) {
+                if (c.isDisplayable() && c.isEnabled() && c.isVisible()) {
+                    visiveis.add(c);
+                }
+            }
+            return visiveis.isEmpty() ? ordem.get(0) : visiveis.get(visiveis.size() - 1);
+        }
+
+        @Override
+        public java.awt.Component getDefaultComponent(java.awt.Container root) {
+            return getFirstComponent(root);
+        }
     }
 
     public IMultiSearchResult getResults() {

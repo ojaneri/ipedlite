@@ -239,8 +239,20 @@ public class IPEDMultiSource extends IPEDSource {
         return cases.get(sourceId);
     }
 
-    final public List<IPEDSource> getAtomicSources() {
+    public List<IPEDSource> getAtomicSources() {
         return this.cases;
+    }
+
+    @Override
+    public Category getCategoryTree() {
+        // A11Y/NPE fix: o CategoryTreeModel (UI) chama appCase.getCategoryTree()
+        // e o IPEDMultiSource nao delegava — retornava null e o app morria com
+        // NullPointerException ao abrir qualquer caso (CategoryTreeModel.<init>).
+        // Delega ao primeiro caso atomico, igual aos outros metodos acima.
+        if (!this.cases.isEmpty()) {
+            return this.cases.get(0).getCategoryTree();
+        }
+        return null;
     }
 
     public final int getBaseLuceneId(IIPEDSource atomicCase) {

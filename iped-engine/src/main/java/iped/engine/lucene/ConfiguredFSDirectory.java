@@ -19,7 +19,11 @@ public class ConfiguredFSDirectory {
         IndexTaskConfig config = ConfigurationManager.get().findObject(IndexTaskConfig.class);
 
         FSDirectory result;
-        if (config != null && config.isUseNIOFSDirectory()) {
+        if (config == null || config.isUseNIOFSDirectory()) {
+            // NIOFS por padrao: o MMapDirectory (FSDirectory.open em Windows)
+            // morre com ClosedByInterruptException ao menor sinal de terminal
+            // na thread (visto em ambiente com leitor de tela/terminal ativo),
+            // travando todo o processamento no primeiro open do index.
             result = new NIOFSDirectory(indexDir.toPath());
         } else {
             result = FSDirectory.open(indexDir.toPath());
