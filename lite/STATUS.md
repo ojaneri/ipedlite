@@ -142,3 +142,15 @@ The merged Swing code did not compile (the author validated only the Go Hub): `A
 `AccessibleContext.setAccessibleRole(...)` and `ProgressFrame.update()` used `newProgressValue` outside its scope.
 Both fixed locally (call removed; `progressBar.getValue()`), `mvn -o -pl iped-app compile` passes. The same bug is still on
 GitHub `ipedlite/main`, since nothing was pushed. The web panel has no screen for `iped_signatures_list` yet.
+
+## 2026-12-02: signatures tab in the web panel
+
+- New tab "Assinaturas" (Alt+6) and `GET /api/assinaturas` (status, assinante, documento, cert, nivel, posterior, limit,
+  offset). Checked in the browser with the CC0 corpus: 13 documents (2 violated, 1 unverified, 10 confirmed, 3 with
+  content after the last signature), 14 individual signatures. Pagination checked only through the API test (corpus
+  fits in one page). Not tested with a screen reader.
+- Bug fixed from the earlier signature work: status filter `valid` also returned `invalid` (substring match), in the
+  Hub and in the MCP tool `iped_signatures_list`.
+- Bug fixed from PR #1: the active tab highlight never moved.
+- Open: the web server does not validate the `Host` header, so a malicious site could read the panel through DNS
+  rebinding while it is running (older than this change; the panel now also shows CPF/CNPJ).

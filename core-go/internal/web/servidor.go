@@ -56,6 +56,7 @@ func (s *Servidor) Handler() http.Handler {
 	mux.HandleFunc("/api/entidades", s.handleEntidades)
 	mux.HandleFunc("/api/custodia", s.handleCustodia)
 	mux.HandleFunc("/api/marcacoes", s.handleMarcacoes)
+	mux.HandleFunc("/api/assinaturas", s.handleAssinaturas)
 
 	return mux
 }
@@ -263,6 +264,53 @@ func (s *Servidor) handleEntidades(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"total":    len(entidades),
 		"entities": entidades,
+	})
+}
+
+func (s *Servidor) handleAssinaturas(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if s.caso == nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": "caso não aberto"})
+		return
+	}
+
+	q := r.URL.Query()
+	filtro := caso.FiltroAssinaturas{
+		Status:            q.Get("status"),
+		Assinante:         q.Get("assinante"),
+		Documento:         q.Get("documento"),
+		CertSHA256:        q.Get("cert"),
+		Nivel:             q.Get("nivel"),
+		ConteudoPosterior: q.Get("posterior") == "true",
+		Limite:            50,
+	}
+	if val, err := strconv.Atoi(q.Get("limit")); err == nil && val > 0 && val <= 500 {
+		filtro.Limite = val
+	}
+	if val, err := strconv.Atoi(q.Get("offset")); err == nil && val > 0 {
+		filtro.Deslocamento = val
+	}
+
+	lista, total, err := s.caso.ListarAssinaturas(filtro)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
+	}
+	if lista == nil {
+		lista = []caso.Assinatura{}
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"total":      total,
+		"limit":      filtro.Limite,
+		"offset":     filtro.Deslocamento,
+		"signatures": lista,
 	})
 }
 

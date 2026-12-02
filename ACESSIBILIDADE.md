@@ -49,6 +49,11 @@ falados por inteiro, estado da custódia em TEXTO (o pontinho verde era a única
 pista), render via `textContent` (elimina XSS com dado do caso) e
 `prefers-reduced-motion`.
 
+Aba **Assinaturas** (acrescentada depois, Alt+6): nome do documento como cabeçalho de linha, situação sempre em
+texto (nunca só cor), limite da verificação visível e ligado ao formulário (`aria-describedby`), Enter filtra,
+contagem em `aria-live`, foco preservado na paginação. Conferida no navegador (teclado e DOM); **ainda não testada
+com NVDA/JAWS**. A aba ativa agora também muda o destaque visual (antes ficava presa em "Visão Geral").
+
 ## O caminho "premium" que já existia
 
 O MCP/CLI (`iped-hub`) já é 100% operável por um usuário cego com NVDA + um

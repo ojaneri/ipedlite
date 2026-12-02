@@ -85,6 +85,7 @@ O IPED Lite extrai e verifica as assinaturas digitais de PDFs (PAdES, PKCS#7, ca
 `Signatures.csv` ao lado do `FileList.csv` (perfil `lite` ou `lite-contracts`). `iped_import_iped_case` e o módulo
 `iped-lite` importam o arquivo: tabela `assinaturas`, eventos na linha do tempo (inválida = `alta`, não verificável ou
 conteúdo após a assinatura = `media`) e entidades (`assinante`, `cpf`, `cnpj`, `organizacao`, `email`,
-`certificado_sha256`). A ferramenta MCP `iped_signatures_list` consulta tudo isso com filtros.
+`certificado_sha256`). A ferramenta MCP `iped_signatures_list` consulta tudo isso com filtros, e o painel web tem a aba
+**Assinaturas** (Alt+6; API local `GET /api/assinaturas`).
 
 A verificação é só de integridade (documento + assinatura): não valida cadeia de certificação, revogação nem carimbo do tempo.

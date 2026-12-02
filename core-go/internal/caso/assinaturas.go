@@ -97,11 +97,13 @@ type ResultadoAssinaturas struct {
 
 // FiltroAssinaturas restringe a listagem de assinaturas.
 type FiltroAssinaturas struct {
-	Status       string // valid | invalid | unknown (vazio = todos)
+	Status       string // valid | invalid | unknown, comparado por valor inteiro (vazio = todos)
 	Assinante    string // trecho do nome do assinante
 	Documento    string // CPF ou CNPJ, com ou sem pontuação
 	CertSHA256   string
 	Nivel        string // documento | assinatura (vazio = todos)
+	// ConteudoPosterior restringe aos documentos com conteúdo depois da última assinatura.
+	ConteudoPosterior bool
 	Limite       int
 	Deslocamento int
 }
@@ -337,8 +339,9 @@ func (c *Caso) ListarAssinaturas(f FiltroAssinaturas) ([]Assinatura, int, error)
 	var onde []string
 	var args []interface{}
 	if f.Status != "" {
-		onde = append(onde, "LOWER(status) LIKE ?")
-		args = append(args, "%"+strings.ToLower(f.Status)+"%")
+		// o campo guarda um conjunto ("valid | invalid"): um LIKE simples faria "valid" casar com "invalid"
+		onde = append(onde, "(' | ' || LOWER(status) || ' | ') LIKE ?")
+		args = append(args, "%"+separadorMulti+strings.ToLower(strings.TrimSpace(f.Status))+separadorMulti+"%")
 	}
 	if f.Assinante != "" {
 		onde = append(onde, "LOWER(assinante) LIKE ?")
@@ -356,6 +359,10 @@ func (c *Caso) ListarAssinaturas(f FiltroAssinaturas) ([]Assinatura, int, error)
 	if f.Nivel != "" {
 		onde = append(onde, "nivel = ?")
 		args = append(args, f.Nivel)
+	}
+	if f.ConteudoPosterior {
+		// "false | true" é o normal de várias assinaturas em sequência: só "false" indica conteúdo sem assinatura no fim
+		onde = append(onde, "nivel = 'documento' AND LOWER(TRIM(cobre_documento_inteiro)) = 'false'")
 	}
 	filtro := ""
 	if len(onde) > 0 {

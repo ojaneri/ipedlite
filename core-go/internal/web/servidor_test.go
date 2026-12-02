@@ -133,3 +133,72 @@ func TestServidorWebEndpoints(t *testing.T) {
 		t.Fatalf("esperava 1 marcacao listada, obteve: %+v", dataMarc)
 	}
 }
+
+func TestServidorWebAssinaturas(t *testing.T) {
+	tmpDir := t.TempDir()
+	c, err := caso.Novo(filepath.Join(tmpDir, "caso"), "Assinaturas Web", "Perito Web")
+	if err != nil {
+		t.Fatalf("falha ao criar caso: %v", err)
+	}
+	defer c.Fechar()
+
+	ts := httptest.NewServer(NovoServidor(c, 0).Handler())
+	defer ts.Close()
+
+	consultar := func(parametros string) (int, []interface{}) {
+		t.Helper()
+		res, err := http.Get(ts.URL + "/api/assinaturas" + parametros)
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("falha em /api/assinaturas%s: %v", parametros, err)
+		}
+		defer res.Body.Close()
+		var dados struct {
+			Total      int           `json:"total"`
+			Signatures []interface{} `json:"signatures"`
+		}
+		if err := json.NewDecoder(res.Body).Decode(&dados); err != nil {
+			t.Fatal(err)
+		}
+		return dados.Total, dados.Signatures
+	}
+
+	// caso sem assinaturas: lista vazia, nunca null
+	if total, lista := consultar(""); total != 0 || lista == nil {
+		t.Fatalf("esperava lista vazia, obteve total=%d lista=%v", total, lista)
+	}
+
+	csv := `TrackId,Name,Status,Count,CoversWholeDocument,SignerName,SignerCpf,Index
+t1,integro.pdf,valid,1,true,Maria Silva,123.456.789-09,
+t2,violado.pdf,invalid,1,true,Maria Silva,123.456.789-09,
+t3,acrescido.pdf,valid,1,false,Maria Silva,123.456.789-09,
+`
+	arquivo := filepath.Join(tmpDir, caso.NomeCSVAssinaturas)
+	if err := os.WriteFile(arquivo, []byte(csv), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ImportarAssinaturas(arquivo, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	for parametros, esperado := range map[string]int{
+		"":                          3,
+		"?status=valid":             2,
+		"?status=invalid":           1,
+		"?posterior=true":           1,
+		"?documento=12345678909":    3,
+		"?nivel=assinatura":         0,
+		"?assinante=maria&offset=2": 3,
+	} {
+		if total, _ := consultar(parametros); total != esperado {
+			t.Errorf("%q: esperava total %d, obteve %d", parametros, esperado, total)
+		}
+	}
+	if _, lista := consultar("?limit=2&offset=2"); len(lista) != 1 {
+		t.Errorf("paginação: esperava 1 linha na segunda página, obteve %d", len(lista))
+	}
+
+	res, err := http.Post(ts.URL+"/api/assinaturas", "application/json", nil)
+	if err != nil || res.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("POST deveria ser recusado: %v", err)
+	}
+}

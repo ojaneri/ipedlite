@@ -93,6 +93,8 @@ func TestListarAssinaturasFiltros(t *testing.T) {
 		{"somente assinaturas", FiltroAssinaturas{Nivel: "assinatura"}, 2},
 		{"inválidas", FiltroAssinaturas{Status: "invalid"}, 2},
 		{"incertas", FiltroAssinaturas{Status: "unknown"}, 1},
+		{"válidas não incluem inválidas", FiltroAssinaturas{Status: "valid"}, 3},
+		{"conteúdo após a assinatura", FiltroAssinaturas{ConteudoPosterior: true}, 1},
 		{"CPF sem pontuação", FiltroAssinaturas{Documento: "12345678909"}, 3},
 		{"CNPJ com pontuação", FiltroAssinaturas{Documento: "12.345.678/0001-95"}, 1},
 		{"assinante", FiltroAssinaturas{Assinante: "joão"}, 2},

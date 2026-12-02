@@ -115,6 +115,15 @@
     .alert-card-desc { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 0.4rem; }
     .alert-card-meta { font-size: 0.8rem; color: #64748b; }
 
+    /* Assinaturas */
+    .aviso { background: #131c30; border: 1px solid var(--border); border-left: 4px solid var(--warning); border-radius: 6px; padding: 0.9rem 1.1rem; margin-bottom: 1rem; font-size: 0.9rem; line-height: 1.5; }
+    .opcao { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    #tbl-signatures th[scope="row"] { background: none; color: var(--text); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; min-width: 230px; }
+    #tbl-signatures { min-width: 1100px; }
+    #tbl-signatures td { vertical-align: top; }
+    .sub { display: block; font-size: 0.8rem; font-weight: 400; color: var(--text-muted); margin-top: 0.25rem; }
+
     /* Footer */
     footer { text-align: center; padding: 1.5rem; color: var(--text-muted); font-size: 0.8rem; border-top: 1px solid var(--border); background: #0b1120; }
   </style>
@@ -147,6 +156,7 @@
       <button class="tab-btn" role="tab" id="tabbtn-alerts" aria-selected="false" aria-controls="tab-alerts" tabindex="-1"><span aria-hidden="true">🚨</span> Alertas &amp; Sigma</button>
       <button class="tab-btn" role="tab" id="tabbtn-entities" aria-selected="false" aria-controls="tab-entities" tabindex="-1"><span aria-hidden="true">🔍</span> Entidades &amp; IOCs</button>
       <button class="tab-btn" role="tab" id="tabbtn-custody" aria-selected="false" aria-controls="tab-custody" tabindex="-1"><span aria-hidden="true">🔗</span> Cadeia de Custódia</button>
+      <button class="tab-btn" role="tab" id="tabbtn-signatures" aria-selected="false" aria-controls="tab-signatures" tabindex="-1"><span aria-hidden="true">✍️</span> Assinaturas</button>
     </div>
   </nav>
 
@@ -357,6 +367,67 @@
         </div>
       </div>
     </div>
+
+    <!-- 6. ABA ASSINATURAS DIGITAIS (no fim para manter Alt+1..5 como estavam) -->
+    <div id="tab-signatures" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-signatures" tabindex="0" hidden>
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Assinaturas Digitais em PDF</h2>
+        </div>
+        <!-- o limite da verificacao fica SEMPRE visivel: e' o que impede ler
+             "integridade confirmada" como "assinatura juridicamente valida" -->
+        <p class="aviso" id="sig-aviso" role="note">
+          <strong>Limite desta verificação:</strong> o IPED confere somente a integridade do documento e da
+          assinatura. Não valida a cadeia de certificação, a revogação (OCSP/CRL) nem o carimbo de tempo.
+          “Integridade confirmada” não é qualificação jurídica (ICP-Brasil, Lei 14.063/2020), e
+          “Não verificada” não significa que o documento está íntegro. Conteúdo após a assinatura pode ser
+          uma atualização legítima ou uma alteração: é um indício a examinar.
+        </p>
+        <form id="sig-form" class="controls-row" aria-describedby="sig-aviso">
+          <label for="sig-level" class="sr-only">O que listar</label>
+          <select id="sig-level">
+            <option value="documento">Documentos assinados</option>
+            <option value="assinatura">Assinaturas individuais</option>
+          </select>
+          <label for="sig-status" class="sr-only">Filtrar por situação da integridade</label>
+          <select id="sig-status">
+            <option value="">Todas as situações</option>
+            <option value="invalid">Integridade violada</option>
+            <option value="unknown">Não verificada</option>
+            <option value="valid">Integridade confirmada</option>
+          </select>
+          <label for="sig-signer" class="sr-only">Nome do assinante</label>
+          <input type="text" id="sig-signer" placeholder="Assinante..." style="flex: 1; min-width: 180px;">
+          <label for="sig-document" class="sr-only">CPF ou CNPJ do assinante</label>
+          <input type="text" id="sig-document" placeholder="CPF ou CNPJ..." style="width: 190px;">
+          <label for="sig-cert" class="sr-only">Impressão digital SHA-256 do certificado</label>
+          <input type="text" id="sig-cert" placeholder="SHA-256 do certificado..." style="width: 220px;">
+          <label class="opcao"><input type="checkbox" id="sig-posterior"> Só documentos com conteúdo após a última assinatura</label>
+          <button class="btn" type="submit">Filtrar</button>
+        </form>
+        <p id="sig-count" class="kpi-sub" aria-live="polite"></p>
+        <div class="table-container">
+          <table id="tbl-signatures">
+            <caption class="sr-only">Assinaturas digitais: documento, situação da integridade, assinante, data da assinatura, cobertura do arquivo e certificado</caption>
+            <thead>
+              <tr>
+                <th scope="col">Documento</th>
+                <th scope="col" style="width: 190px;">Situação</th>
+                <th scope="col" style="width: 240px;">Assinante</th>
+                <th scope="col" style="width: 190px;">Data (UTC)</th>
+                <th scope="col" style="width: 200px;">Cobertura do arquivo</th>
+                <th scope="col" style="width: 180px;">Certificado</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="controls-row" style="margin-top: 1rem;">
+          <button class="btn" type="button" id="sig-prev" disabled>Página anterior</button>
+          <button class="btn" type="button" id="sig-next" disabled>Próxima página</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <footer>
@@ -401,8 +472,8 @@
     }
     function limpar(pai) { while (pai.firstChild) pai.removeChild(pai.firstChild); }
 
-    // ═══════ WAI-ARIA Tabs: clique E teclado (setas/Home/End/Alt+1..5) ═══════
-    const ABAS = ['overview', 'timeline', 'alerts', 'entities', 'custody'];
+    // ═══════ WAI-ARIA Tabs: clique E teclado (setas/Home/End/Alt+1..6) ═══════
+    const ABAS = ['overview', 'timeline', 'alerts', 'entities', 'custody', 'signatures'];
     function ativarAba(nome, moverFoco) {
       ABAS.forEach(a => {
         const btn = document.getElementById(`tabbtn-${a}`);
@@ -410,6 +481,7 @@
         const ativa = a === nome;
         btn.setAttribute('aria-selected', ativa ? 'true' : 'false');
         btn.tabIndex = ativa ? 0 : -1;
+        btn.classList.toggle('active', ativa);   // destaque visual acompanha o aria-selected
         painel.classList.toggle('active', ativa);
         painel.hidden = !ativa;   // esconde DE VERDADE do leitor de tela
         if (ativa && moverFoco) btn.focus();
@@ -418,6 +490,7 @@
       if (nome === 'alerts') carregarAlertas();
       if (nome === 'entities') carregarEntidades();
       if (nome === 'custody') carregarCustodia();
+      if (nome === 'signatures') carregarAssinaturas(0);
       anunciar(`Aba ${document.getElementById(`tabbtn-${nome}`).textContent.trim()} ativa.`);
     }
     // compatibilidade com chamadas antigas (onclick="switchTab('tab-x')")
@@ -436,9 +509,9 @@
     ABAS.forEach(a => {
       document.getElementById(`tabbtn-${a}`).addEventListener('click', () => ativarAba(a, false));
     });
-    // Alt+1..5 pula direto pra aba
+    // Alt+1..6 pula direto pra aba
     document.addEventListener('keydown', e => {
-      if (e.altKey && e.key >= '1' && e.key <= '5') {
+      if (e.altKey && e.key >= '1' && e.key <= String(ABAS.length)) {
         e.preventDefault();
         ativarAba(ABAS[Number(e.key) - 1], true);
       }
@@ -715,6 +788,144 @@
         anunciar('Erro ao carregar a cadeia de custódia.');
       }
     }
+
+    // ═══════ assinaturas digitais ═══════
+    const SIG_POR_PAGINA = 50;
+    let sigDeslocamento = 0;
+    // o campo guarda um conjunto ("valid | invalid"): um selo por valor,
+    // sempre em TEXTO (a cor e' so' reforco)
+    const SITUACOES = {
+      invalid: ['Integridade violada', 'badge-critica'],
+      unknown: ['Não verificada', 'badge-alta'],
+      valid: ['Integridade confirmada', 'badge-sucesso']
+    };
+    function subTexto(pai, texto) {
+      if (!texto) return;
+      const s = document.createElement('span');
+      s.className = 'sub';
+      s.textContent = texto;
+      pai.appendChild(s);
+    }
+    function cobertura(a) {
+      const v = (a.cobre_documento_inteiro || '').toLowerCase();
+      if (a.nivel === 'assinatura') {
+        // nao cobrir tudo e' o NORMAL de uma assinatura seguida de outra
+        if (v === 'true') return 'Cobre o arquivo inteiro';
+        if (v === 'false') return 'Cobre só até a sua revisão';
+      } else {
+        if (v.includes('true')) return 'A última assinatura cobre o arquivo inteiro';
+        if (v === 'false') return 'Há conteúdo após a última assinatura';
+      }
+      return 'Não informada';
+    }
+    function linhaAssinatura(a) {
+      const tr = document.createElement('tr');
+
+      const doc = document.createElement('th');
+      doc.scope = 'row';
+      doc.textContent = a.nome || '-';
+      if (a.nivel === 'assinatura') {
+        subTexto(doc, `Assinatura ${Number(a.indice) + 1}${a.campo ? ', campo ' + a.campo : ''}`);
+      } else if (a.quantidade) {
+        subTexto(doc, `${a.quantidade} assinatura(s)`);
+      }
+      subTexto(doc, a.caminho);
+      tr.appendChild(doc);
+
+      const sit = document.createElement('td');
+      const valores = (a.status || '').split('|').map(s => s.trim().toLowerCase()).filter(Boolean);
+      (valores.length ? valores : ['']).forEach(v => {
+        const [texto, classe] = SITUACOES[v] || [v || 'Sem informação', 'badge-info'];
+        const selo = document.createElement('span');
+        selo.className = `badge ${classe}`;
+        selo.textContent = texto;
+        sit.appendChild(selo);
+        sit.appendChild(document.createTextNode(' '));
+      });
+      if (a.tipo && a.tipo.includes('documentTimestamp')) subTexto(sit, 'Inclui carimbo de tempo do documento');
+      subTexto(sit, a.detalhe_status);
+      tr.appendChild(sit);
+
+      const quem = celula(a.assinante);
+      if (a.cpf) subTexto(quem, `CPF: ${a.cpf}`);
+      if (a.cnpj) subTexto(quem, `CNPJ: ${a.cnpj}`);
+      subTexto(quem, a.organizacao);
+      subTexto(quem, a.email);
+      tr.appendChild(quem);
+
+      const quando = celula(a.data, 'mono');
+      // as duas fontes sao declaradas pelo assinante, nao por terceiro
+      if (a.data) subTexto(quando, 'Declarada pelo assinante');
+      if (a.carimbo_data) subTexto(quando, `Carimbo de tempo (não validado): ${a.carimbo_data}`);
+      tr.appendChild(quando);
+
+      tr.appendChild(celula(cobertura(a)));
+
+      const cert = hashAnunciado('SHA-256 do certificado', a.cert_sha256);
+      if (a.cert_inicio || a.cert_fim) {
+        // o IPED nao confere a validade: o periodo fica a vista para o perito comparar
+        const vigencia = `Vigência: ${a.cert_inicio || '?'} a ${a.cert_fim || '?'}`;
+        subTexto(cert, vigencia);
+        cert.lastChild.style.whiteSpace = 'normal';
+        cert.setAttribute('aria-label', `${cert.getAttribute('aria-label')}. ${vigencia}`);
+      }
+      cert.title = [a.cert_sha256, a.subject_dn, a.emissor_dn && `Emissor: ${a.emissor_dn}`].filter(Boolean).join('\n');
+      tr.appendChild(cert);
+      return tr;
+    }
+
+    async function carregarAssinaturas(deslocamento) {
+      const valor = id => document.getElementById(id).value.trim();
+      const nivel = valor('sig-level');
+      const parametros = new URLSearchParams({
+        nivel, status: valor('sig-status'), assinante: valor('sig-signer'),
+        documento: valor('sig-document'), cert: valor('sig-cert'),
+        posterior: document.getElementById('sig-posterior').checked,
+        limit: SIG_POR_PAGINA, offset: deslocamento
+      });
+      const contador = document.getElementById('sig-count');
+      const anterior = document.getElementById('sig-prev');
+      const proxima = document.getElementById('sig-next');
+      try {
+        const res = await fetch(`/api/assinaturas?${parametros}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || res.status);
+        const tbody = document.querySelector('#tbl-signatures tbody');
+        limpar(tbody);
+        sigDeslocamento = data.offset;
+        const focado = document.activeElement;
+        anterior.disabled = data.offset <= 0;
+        proxima.disabled = data.offset + data.signatures.length >= data.total;
+        // desabilitar o botao em foco jogaria o teclado de volta ao topo da pagina
+        if (focado === anterior && anterior.disabled && !proxima.disabled) proxima.focus();
+        if (focado === proxima && proxima.disabled && !anterior.disabled) anterior.focus();
+
+        if (data.signatures.length === 0) {
+          const msg = nivel === 'assinatura'
+            ? 'Nenhuma assinatura individual neste filtro. Elas só existem em casos processados com o perfil lite-contracts.'
+            : 'Nenhum documento assinado neste filtro. As assinaturas chegam ao importar um caso do IPED Lite.';
+          linhaVazia(tbody, 6, msg);
+          contador.textContent = msg;
+          return;
+        }
+
+        data.signatures.forEach(a => tbody.appendChild(linhaAssinatura(a)));
+        const coisa = nivel === 'assinatura' ? 'assinaturas' : 'documentos';
+        contador.textContent = `Mostrando ${data.offset + 1} a ${data.offset + data.signatures.length} de ${data.total} ${coisa}.`;
+      } catch (err) {
+        console.error('Erro nas assinaturas:', err);
+        contador.textContent = 'Erro ao carregar as assinaturas.';
+        anunciarCritico('Erro ao carregar as assinaturas.');
+      }
+    }
+    document.getElementById('sig-form').addEventListener('submit', e => {
+      e.preventDefault();
+      carregarAssinaturas(0);
+    });
+    document.getElementById('sig-prev').addEventListener('click',
+      () => carregarAssinaturas(Math.max(0, sigDeslocamento - SIG_POR_PAGINA)));
+    document.getElementById('sig-next').addEventListener('click',
+      () => carregarAssinaturas(sigDeslocamento + SIG_POR_PAGINA));
 
     // Inicializacao
     document.addEventListener('DOMContentLoaded', () => {
