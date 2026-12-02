@@ -202,3 +202,56 @@ t3,acrescido.pdf,valid,1,false,Maria Silva,123.456.789-09,
 		t.Fatalf("POST deveria ser recusado: %v", err)
 	}
 }
+
+func TestServidorWebRecusaOutrasOrigens(t *testing.T) {
+	c, err := caso.Novo(filepath.Join(t.TempDir(), "caso"), "Origem", "Perito")
+	if err != nil {
+		t.Fatalf("falha ao criar caso: %v", err)
+	}
+	defer c.Fechar()
+	h := NovoServidor(c, 0).Handler()
+
+	casos := []struct {
+		nome, metodo, host, origem string
+		status                     int
+	}{
+		{"loopback", "GET", "127.0.0.1:8080", "", 200},
+		{"localhost", "GET", "localhost:8080", "", 200},
+		{"localhost sem porta", "GET", "LocalHost", "", 200},
+		{"loopback IPv6", "GET", "[::1]:8080", "", 200},
+		{"DNS rebinding", "GET", "atacante.example:8080", "", 403},
+		{"nome que imita o local", "GET", "localhost.atacante.example", "", 403},
+		{"IP da rede", "GET", "192.168.0.10:8080", "", 403},
+		{"host vazio", "GET", "", "", 403},
+		{"POST do proprio painel", "POST", "127.0.0.1:8080", "http://127.0.0.1:8080", 200},
+		{"POST sem navegador", "POST", "127.0.0.1:8080", "", 200},
+		{"POST de outro site", "POST", "127.0.0.1:8080", "http://atacante.example", 403},
+		{"POST de outra porta local", "POST", "127.0.0.1:8080", "http://127.0.0.1:3000", 403},
+		{"POST de origem opaca", "POST", "127.0.0.1:8080", "null", 403},
+	}
+	for _, tc := range casos {
+		caminho, corpo := "/api/status", ""
+		if tc.metodo == "POST" {
+			caminho, corpo = "/api/marcacoes", `{"evidence_id": 1, "item_id": 1, "bookmark": "x", "note": ""}`
+		}
+		req := httptest.NewRequest(tc.metodo, caminho, bytes.NewBufferString(corpo))
+		req.Host = tc.host
+		if tc.origem != "" {
+			req.Header.Set("Origin", tc.origem)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tc.status {
+			t.Errorf("%s: esperava %d, obteve %d (%s)", tc.nome, tc.status, rec.Code, rec.Body.String())
+		}
+	}
+
+	// só os POSTs aceitos (do próprio painel e sem navegador) podem ter gravado
+	marcacoes, err := c.ListarMarcacoes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(marcacoes) != 2 {
+		t.Fatalf("pedidos recusados não podem gravar no caso: esperava 2 marcações, obteve %d", len(marcacoes))
+	}
+}

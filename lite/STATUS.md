@@ -152,5 +152,6 @@ GitHub `ipedlite/main`, since nothing was pushed. The web panel has no screen fo
 - Bug fixed from the earlier signature work: status filter `valid` also returned `invalid` (substring match), in the
   Hub and in the MCP tool `iped_signatures_list`.
 - Bug fixed from PR #1: the active tab highlight never moved.
-- Open: the web server does not validate the `Host` header, so a malicious site could read the panel through DNS
-  rebinding while it is running (older than this change; the panel now also shows CPF/CNPJ).
+- Fixed (older than this tab): the web server now refuses requests whose `Host` is not loopback/localhost (DNS
+  rebinding could read the case) and requests with a foreign `Origin` (another site could POST bookmarks into the
+  custody chain). A reverse proxy using another host name is refused too.

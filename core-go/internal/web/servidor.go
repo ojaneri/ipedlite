@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -58,7 +59,38 @@ func (s *Servidor) Handler() http.Handler {
 	mux.HandleFunc("/api/marcacoes", s.handleMarcacoes)
 	mux.HandleFunc("/api/assinaturas", s.handleAssinaturas)
 
-	return mux
+	return somenteLocal(mux)
+}
+
+// somenteLocal protege o painel contra páginas de outros sites abertas no mesmo computador. Escutar só em
+// 127.0.0.1 não basta: com DNS rebinding o navegador chega aqui usando o nome do atacante (e leria os dados
+// do caso), e um POST simples de outra origem gravaria marcações na cadeia de custódia.
+func somenteLocal(proximo http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !hostLocal(r.Host) {
+			http.Error(w, "acesso recusado: use o endereço local do painel (127.0.0.1 ou localhost)", http.StatusForbidden)
+			return
+		}
+		// o navegador envia Origin em todo POST e em leituras de outra origem
+		if origem := r.Header.Get("Origin"); origem != "" && !strings.EqualFold(origem, "http://"+r.Host) {
+			http.Error(w, "acesso recusado: requisição de outra origem", http.StatusForbidden)
+			return
+		}
+		proximo.ServeHTTP(w, r)
+	})
+}
+
+// hostLocal aceita "localhost" e endereços de loopback, com ou sem porta.
+func hostLocal(host string) bool {
+	if semPorta, _, err := net.SplitHostPort(host); err == nil {
+		host = semPorta
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // Iniciar abre o listener TCP e inicializa o servidor em background. Retorna a URL base.
