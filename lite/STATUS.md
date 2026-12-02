@@ -106,3 +106,27 @@ Started at 21:48 (outside the measuring script, stdout in `D:\iped-bench\diag-mb
 - `LocalConfig.txt` can be shipped inside a profile (fastmode does it); properties files merge key by
   key over the defaults.
 - Do not add Claude/AI attribution to commits, PRs or comments (user rule). Do not push.
+
+## 2026-12-02: PDF digital signatures brought to IPED Lite
+
+The user's own contribution (PDF signature extraction, branch `feature/pdf-signatures-v2`, issue #3016 in
+sepinf-inc/IPED) was cherry-picked onto `lite` (commits c86e2fd66 and 230a17166) and wired to the Go Hub:
+
+- `iped.engine.task.SignatureReportTask` writes `Signatures.csv` next to `FileList.csv` (one row per signed PDF and per
+  `.p7s` signature subitem). Enabled by `enableSignatureReport = true` in profiles `lite` and `lite-contracts`.
+  Not written on `--continue`/`--restart`.
+- Profile `lite-contracts` = lite + expansion of "PDF Documents" so every signature is a row (which one is invalid).
+  Costs more items/time because images embedded in PDFs are extracted too.
+- Hub (`core-go`): table `assinaturas`, import in `ImportarCasoIPED` and in the `iped-lite` module output, timeline events
+  (invalid = alta; unknown or content after signature = media), entities (assinante, cpf, cnpj, organizacao, email,
+  emissor_certificado, certificado_sha256), MCP tool `iped_signatures_list` (20 tools now). Also fixed the BOM of
+  `FileList.csv` that hid the `Name` column.
+- Checked end to end with the CC0 corpus (`iped-parsers-impl/src/test/resources/test-files/pdf-signatures`): 13 of 13
+  signed PDFs reported with the expected counts, 14 per-signature rows with `lite-contracts`, imported over MCP
+  (`D:\iped-bench\iped-hub-test.exe`). Java: 74 signature tests + new tests pass; Go: all packages pass.
+- Also cherry-picked from upstream (66 new commits since the merge base; most are the BFAC client): LNK parser streaming
+  against OOM (f524a2382, tests 5a2e80cec) and the web API batch endpoint (ba28eaf8b). Not taken: BFAC, OCR config fixes,
+  JumpList AppIDs, `#3028` temp file fix. A full merge of `upstream/master` was not tried.
+- The signature extractor verifies integrity only (no chain, no revocation, no timestamp authority): reports must say so.
+- Open from before: the Oct 31 isolation matrix (`D:\iped-bench\matrix.log`) and the SQLite prototype were never summarized in
+  `RESULTS.md`; the ufedlib_py/ForensicsAI notes are in `ALTERNATIVES.md`.
